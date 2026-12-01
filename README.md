@@ -1,16 +1,34 @@
-# React + Vite
+# Sayandh P — personal website
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A minimal white-and-black personal site with a private editor and an email updates list. Public copy is intentionally editable while personal details are still being gathered.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```sh
+npm install
+npm run dev
+```
 
-## React Compiler
+The local Supabase project settings are in `.env.local` (ignored by Git). The browser uses only a publishable key; database row-level policies protect editing and subscriber records.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Owner editor
 
-## Expanding the Oxlint configuration
+Open the **Site editor** link in the footer or visit `/#admin`. Sign in with the approved owner email using the one-time email link. The editor lets you update your introduction and add, edit, publish, or remove projects, experience, and certificates.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Before using email sign-in, add `http://localhost:5173/**` to **Supabase → Authentication → URL Configuration**. Add the exact production URL there when the site is deployed. Other signed-in accounts cannot change the site or read the subscriber list.
+
+## Subscriber list
+
+The public site has an email subscription form. Emails are stored in `public.newsletter_subscribers`; the public client can insert addresses but cannot read them. The owner editor can view the list. To inspect it from the Supabase SQL Editor:
+
+```sql
+select email, subscribed_at
+from public.newsletter_subscribers
+order by subscribed_at desc;
+```
+
+The form collects subscribers but does not send bulk mail yet. Sending updates will need an email provider such as Resend and a server-side function so provider secrets stay private.
+
+## Database
+
+`supabase/migrations/20261128150208_personal_site_cms.sql` creates the profile and work-entry tables, the subscriber list, and a private admin allowlist for the owner email. The `site_profile` and `site_entries` tables provide the content used by the public page and editor.
