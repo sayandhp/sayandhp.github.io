@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { FaArrowRight, FaArrowUpRightFromSquare } from "react-icons/fa6";
+import { FaArrowRight, FaArrowUpRightFromSquare, FaMoon, FaSun } from "react-icons/fa6";
 import AdminPortal from "./components/AdminPortal";
+import ContactForm from "./components/ContactForm";
 import NewsletterForm from "./components/NewsletterForm";
 import { supabase } from "./lib/supabase";
 
@@ -18,24 +19,41 @@ const categories = [
   { kind: "project", title: "Selected work" },
   { kind: "experience", title: "Experience" },
   { kind: "certificate", title: "Certificates" },
+  { kind: "achievement", title: "Achievements" },
 ];
 
+const THEME_STORAGE_KEY = "sayandh-theme";
+
+function getInitialTheme() {
+  const documentTheme = document.documentElement.dataset.theme;
+  if (documentTheme === "dark" || documentTheme === "light") return documentTheme;
+
+  try {
+    const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (savedTheme === "dark" || savedTheme === "light") return savedTheme;
+  } catch {
+    // Continue with the system preference when storage is unavailable.
+  }
+
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
 function EntrySection({ kind, title, entries }) {
-  const items = entries.filter((entry) => entry.kind === kind && entry.is_published);
+  const items = entries.filter((entry) => entry.kind === kind && entry.is_published).sort((a, b) => Number(b.is_featured) - Number(a.is_featured));
   return (
     <section className="content-section" id={kind === "project" ? "work" : kind === "certificate" ? "certificates" : kind}>
       <div className="section-topline"><span>{title}</span><span>{String(items.length).padStart(2, "0")}</span></div>
       {items.length ? <div className="entry-list">{items.map((item) => (
         <article className="entry-row" key={item.id}>
-          <div className="entry-main"><h3>{item.title}</h3>{item.description && <p>{item.description}</p>}{item.tags?.length > 0 && <div className="tag-list">{item.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}</div>
-          <div className="entry-meta">{item.subtitle && <span>{item.subtitle}</span>}{item.period && <span>{item.period}</span>}{item.url && <a href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.title}`}><FaArrowUpRightFromSquare /></a>}</div>
+          <div className="entry-main">{item.asset_bucket === "portfolio-public-assets" && item.asset_path && item.asset_mime_type?.startsWith("image/") && <img className="entry-image" src={`${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/${item.asset_bucket}/${encodeURIComponent(item.asset_path).replaceAll("%2F", "/")}`} alt={`${item.title} preview`} loading="lazy" />}{item.is_featured && <span className="featured-label">Featured</span>}<h3>{item.title}</h3>{item.description && <p>{item.description}</p>}{item.tags?.length > 0 && <div className="tag-list">{item.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}</div>
+          <div className="entry-meta">{item.subtitle && <span>{item.subtitle}</span>}{item.issue_date && <span>{new Date(`${item.issue_date}T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>}{item.period && <span>{item.period}</span>}{item.repository_url && <a href={item.repository_url} target="_blank" rel="noreferrer" aria-label={`${item.title} source code`} title="Source code"><FaArrowUpRightFromSquare /></a>}{item.demo_url && <a href={item.demo_url} target="_blank" rel="noreferrer" aria-label={`${item.title} live demo`} title="Live demo"><FaArrowUpRightFromSquare /></a>}{item.url && <a href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.title}`}><FaArrowUpRightFromSquare /></a>}{item.asset_bucket === "portfolio-public-assets" && item.asset_path && <a href={`${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/${item.asset_bucket}/${encodeURIComponent(item.asset_path).replaceAll("%2F", "/")}`} target="_blank" rel="noreferrer" aria-label={`View file for ${item.title}`}>View file</a>}</div>
         </article>
       ))}</div> : <p className="empty-copy">{kind === "project" ? "Selected projects will appear here as I add them." : kind === "experience" ? "Experience details will appear here." : "Certificates will appear here."}</p>}
     </section>
   );
 }
 
-function PersonalSite() {
+function PersonalSite({ theme, onToggleTheme }) {
   const [profile, setProfile] = useState(emptyProfile);
   const [entries, setEntries] = useState([]);
 
@@ -60,8 +78,17 @@ function PersonalSite() {
       <header className="site-header page-shell">
         <a className="wordmark" href="#top" aria-label="Home">{profile.name.split(" ").map((part) => part[0]).join("")}<span>.</span></a>
         <nav aria-label="Main navigation" className="main-nav">
-          <a href="#about">About</a><a href="#work">Work</a><a href="#experience">Experience</a><a href="#certificates">Certificates</a>
+          <a href="#about">About</a><a href="#work">Work</a><a href="#experience">Experience</a><a href="#certificates">Certificates</a><a href="#skills">Skills</a><a href="#achievement">Achievements</a>
         </nav>
+        <button
+          className="theme-toggle"
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+          title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+        >
+          {theme === "dark" ? <FaSun aria-hidden="true" /> : <FaMoon aria-hidden="true" />}
+        </button>
         <a className="nav-contact" href="#contact">Let’s talk <FaArrowRight aria-hidden="true" /></a>
       </header>
 
@@ -80,10 +107,12 @@ function PersonalSite() {
         </section>
 
         {categories.map((category) => <div className="page-shell" key={category.kind}><EntrySection {...category} entries={entries} /></div>)}
+        {entries.some((entry) => entry.kind === "skill" && entry.is_published) && <section className="content-section page-shell" id="skills"><div className="section-topline"><span>SKILLS & TOOLS</span><span>{String(entries.filter((entry) => entry.kind === "skill" && entry.is_published).length).padStart(2, "0")}</span></div><div className="skill-list">{entries.filter((entry) => entry.kind === "skill" && entry.is_published).map((skill) => <span className="skill-chip" key={skill.id}>{skill.title}</span>)}</div></section>}
 
         <section className="contact-section page-shell" id="contact">
           <div className="section-topline"><span>GET IN TOUCH</span><span>05</span></div>
-          <div className="contact-grid"><h2>Let’s make<br />something useful.</h2><div><p>Have a project, a question, or an idea you’d like to explore? I’m happy to hear about it.</p>{profile.contact_email ? <a className="button button-primary" href={`mailto:${profile.contact_email}`}>Email me <FaArrowRight aria-hidden="true" /></a> : <span className="contact-placeholder">Contact details coming soon</span>}</div></div>
+          <div className="contact-grid"><h2>Let’s make<br />something useful.</h2><div><p>Have a project, a question, or an idea you’d like to explore? I’m happy to hear about it.</p>{profile.contact_email && <a className="simple-link contact-email-link" href={`mailto:${profile.contact_email}`}>{profile.contact_email}</a>}</div></div>
+          <ContactForm />
         </section>
 
         <section className="newsletter-section page-shell" id="updates">
@@ -98,6 +127,7 @@ function PersonalSite() {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState(getInitialTheme);
   const hasAdminRoute = () => window.location.hash === "#admin" || window.location.hash.includes("access_token") || new URLSearchParams(window.location.search).has("code");
   const [isAdminRoute, setIsAdminRoute] = useState(hasAdminRoute);
   useEffect(() => {
@@ -105,5 +135,18 @@ export default function App() {
     window.addEventListener("hashchange", handleRoute);
     return () => window.removeEventListener("hashchange", handleRoute);
   }, []);
-  return isAdminRoute ? <AdminPortal /> : <PersonalSite />;
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0d1012" : "#ffffff");
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // The selected theme remains active for this page even if storage is unavailable.
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((currentTheme) => currentTheme === "dark" ? "light" : "dark");
+
+  return isAdminRoute ? <AdminPortal /> : <PersonalSite theme={theme} onToggleTheme={toggleTheme} />;
 }
